@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sitzplatz-Dojo</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=Rubik:wght@400;500;700&family=JetBrains+Mono:wght@400;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+
+<header class="hud">
+  <button class="logo" id="homeBtn" aria-label="Zur Startseite">SITZPLATZ<span>DOJO</span></button>
+  <div class="hudstats">
+    <div class="stat"><small>Level</small><b id="hudLevel">1</b></div>
+    <div class="stat"><small>XP</small><b id="hudXp">0</b></div>
+    <div class="stat"><small>Streak</small><b id="hudStreak">0</b></div>
+    <div class="stat combo" id="hudComboBox"><small>Combo</small><b id="hudCombo">x0</b></div>
+  </div>
+  <div class="xpbar" aria-hidden="true"><i id="hudXpBar"></i></div>
+</header>
+
+<main>
+  <!-- START -->
+  <section class="screen" id="home">
+    <div class="hero">
+      <div>
+        <h1>Algorithmus-Training</h1>
+        <p>Lies Code, schau zu, was er mit dem Sitzplatz-Array macht, und finde den kürzesten Weg.</p>
+        <div class="legend">
+          <span><i class="seat free"></i> false = frei</span>
+          <span><i class="seat taken"></i> true = belegt</span>
+          <span>seats[i][j] → i = Zeile, j = Spalte</span>
+        </div>
+      </div>
+      <div class="herogrid" id="heroGrid" aria-hidden="true"></div>
+    </div>
+    <button class="big start" id="startDaily">▶ Tagestraining <small>10 gemischte Aufgaben · <span id="dueInfo">…</span></small></button>
+    <h2>Gezielt üben</h2>
+    <div class="chips" id="catChips"></div>
+    <div class="menu">
+      <button class="big c1" id="openPlan">Text → Plan → Code <small>Aufgabentext in 4 Fragen zerlegen</small></button>
+      <button class="big c2" id="openPatterns">Muster-Spickzettel <small>6 Grundmuster mit Animation</small></button>
+      <button class="big c3" id="openStats">Statistik <small>Fortschritt und Schwachstellen</small></button>
+    </div>
+  </section>
+
+  <!-- ÜBUNG -->
+  <section class="screen" id="exercise" hidden>
+    <div class="progress"><i id="exProg"></i></div>
+    <div class="exmeta"><span class="tag" id="exTag"></span><span id="exCount"></span></div>
+    <h2 id="exTitle"></h2>
+    <p class="prompt" id="exPrompt"></p>
+    <div class="feedback" id="feedback" hidden></div>
+    <div class="exbody">
+      <div class="left">
+        <div class="codebox" id="codeBox">
+          <div class="codetabs" id="codeTabs">
+            <button data-lang="java" class="on">Java</button><button data-lang="pseudo">Pseudocode</button>
+          </div>
+          <ol class="code" id="codeLines"></ol>
+        </div>
+        <div class="stepper" id="stepper" hidden>
+          <div class="stephead"><b>Code-Röntgen</b><span id="stepCount"></span></div>
+          <p class="stepnote" id="stepNote"></p>
+          <table class="vars" id="varTable"></table>
+          <div class="stepctl">
+            <button id="stFirst" aria-label="Zum Anfang">⏮</button>
+            <button id="stPrev" aria-label="Schritt zurück">◀</button>
+            <button id="stPlay" class="play">▶ Abspielen</button>
+            <button id="stNext" aria-label="Schritt vor">▶</button>
+            <button id="stLast" aria-label="Zum Ende">⏭</button>
+            <select id="stSpeed" aria-label="Tempo">
+              <option value="900">langsam</option><option value="450" selected>mittel</option><option value="150">schnell</option>
+            </select>
+          </div>
+        </div>
+      </div>
+      <div class="right">
+        <div class="grid" id="grid"></div>
+        <div class="answer" id="answerBox"></div>
+      </div>
+    </div>
+    <button class="big next" id="nextBtn" hidden>Weiter ▶</button>
+  </section>
+
+  <!-- SESSION ENDE -->
+  <section class="screen" id="done" hidden>
+    <div class="donebox" id="doneBox"></div>
+  </section>
+
+  <!-- TEXT → PLAN → CODE -->
+  <section class="screen" id="plan" hidden>
+    <div class="progress"><i id="planProg"></i></div>
+    <h2>Text → Plan → Code</h2>
+    <div class="taskcard" id="planText"></div>
+    <div id="planQ"></div>
+    <div id="planResult" hidden></div>
+    <button class="big next" id="planNext" hidden>Nächste Aufgabe ▶</button>
+  </section>
+
+  <!-- MUSTER -->
+  <section class="screen" id="patterns" hidden>
+    <h2>Muster-Spickzettel</h2>
+    <p class="lead">Fast jede Sitzplatz-Aufgabe ist eines dieser Muster. Erkenne das Muster im Aufgabentext – der Code folgt fast von allein.</p>
+    <div class="tip">
+      <b>So visualisierst du Code auf Papier:</b> Zeichne eine Tabelle mit den Spalten
+      <code>i | j | seats[i][j] | Bedingung | Variable</code> und schreibe für jeden Durchlauf eine Zeile.
+      Genau das macht das „Code-Röntgen“ in der App.
+    </div>
+    <div class="patterns" id="patternList"></div>
+  </section>
+
+  <!-- STATISTIK -->
+  <section class="screen" id="stats" hidden>
+    <h2>Statistik</h2>
+    <div id="statsBox"></div>
+  </section>
+</main>
+
+<div class="toast" id="toast" hidden></div>
+<script src="{{ url_for('static', filename='app.js') }}"></script>
+</body>
+</html>
