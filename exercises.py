@@ -43,7 +43,7 @@ def jb(value):
     return "true (belegt)" if value else "false (frei)"
 
 
-def step(line, note, cell=None, cell2=None, row=None, col=None, mark=False, vars=None):
+def step(line, note, cell=None, cell2=None, row=None, col=None, mark=False, vars=None, node=None):
     """Ein Schritt im Trace.
     line  = welche Codezeile gerade läuft (Index ab 0)
     cell  = welcher Platz gerade angeschaut wird [i, j]
@@ -51,7 +51,7 @@ def step(line, note, cell=None, cell2=None, row=None, col=None, mark=False, vars
     mark  = dieser Platz ist ein "Treffer" (gezählt, markiert, gefunden)
     """
     return {"line": line, "note": note, "cell": cell, "cell2": cell2, "row": row,
-            "col": col, "mark": mark, "vars": vars or {}}
+            "col": col, "mark": mark, "vars": vars or {}, "node": node}
 
 
 # ---------------------------------------------------------------------------
@@ -531,7 +531,7 @@ TEMPLATES = {
     "best_row": (t_best_row, "Zählen", 2, 1),
     "neighbors": (t_neighbors, "Nachbarn", 2, 2),
 }
-CATEGORIES = ["Indizes", "Früh stoppen", "Code lesen", "Zählen", "Nachbarn"]
+CATEGORIES = ["Indizes", "Früh stoppen", "Code lesen", "Zählen", "Nachbarn", "UML"]
 
 SECRET_KEYS = ("solution", "explanation", "trace")
 
@@ -563,8 +563,16 @@ def check(ex, answer):
     try:
         if t == "cell":
             return [int(answer[0]), int(answer[1])] == sol
+        if t == "slots":
+            tiles = ex["tiles"]
+            return all(tiles[int(answer[k])] == v for k, v in sol.items())
         if t == "cells":
             return {(int(a[0]), int(a[1])) for a in answer} == {tuple(s) for s in sol}
         return int(answer) == sol  # number, choice, row
-    except (TypeError, ValueError, IndexError, KeyError):
+    except (TypeError, ValueError, IndexError, KeyError, AttributeError):
         return False
+
+
+# UML-Übungen liegen in uml.py (braucht die Hilfsfunktionen oben)
+import uml  # noqa: E402
+TEMPLATES["uml"] = (uml.t_uml, "UML", 1, 2)

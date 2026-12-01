@@ -10,7 +10,7 @@
 
   // Zustand der laufenden Übung
   const S = { queue: [], idx: 0, ex: null, full: null, picked: [], combo: 0, lang: 'java',
-              step: -1, timer: null, right: 0, gained: 0, demo: false, cat: null, stats: null };
+              step: -1, timer: null, slots: {}, sel: null, right: 0, gained: 0, demo: false, cat: null, stats: null };
   // Zustand Text → Plan → Code
   const P = { tasks: [], idx: 0, q: 0, answers: [], res: null, lang: 'java', right: 0 };
 
@@ -34,6 +34,9 @@
     { t: 'neighbors', name: 'Nachbarn', sig: 'nebeneinander, daneben, zusammen',
       text: 'Nebeneinander = gleiche Zeile, j + 1. Darum läuft j nur bis length - 1, sonst greifst du ins Leere.',
       code: 'for (int j = 0; j < seats[i].length - 1; j++) {\n    if (!seats[i][j] && !seats[i][j + 1]) ...\n}' },
+    { t: 'uml', name: 'UML-Aktivitätsdiagramm', sig: 'Schleife, Verzweigung (if/else), Ablauf darstellen',
+      text: 'Schleife = Zusammenführung → Verzweigung [Bedingung] → Körper → Pfeil zurück. if/else = Verzweigung mit zwei Wegen, die sich in einer Zusammenführung wieder treffen.',
+      code: '●  Start\n▭  Aktion           zaehler++\n◇  Verzweigung      [j < länge] / [j >= länge]\n◇  Zusammenführung  Wege treffen sich\n◉  Ende' },
   ];
 
   // ---------- Hilfen ----------
@@ -125,7 +128,7 @@
     stopPlay();
     const ex = S.ex = S.queue[S.idx];
     S.full = S.demo ? ex : null;
-    S.picked = []; S.step = -1;
+    S.picked = []; S.step = -1; S.slots = {}; S.sel = null;
     $('#exProg').style.width = (S.demo ? 100 : S.idx / S.queue.length * 100) + '%';
     $('#exTag').textContent = ex.category;
     $('#exCount').textContent = S.demo ? 'Beispiel mit Lösung' : `Aufgabe ${S.idx + 1} von ${S.queue.length}${ex.review ? ' · Wiederholung' : ''}`;
@@ -138,7 +141,7 @@
     $('#nextBtn').textContent = S.demo ? '◀ Zurück zum Spickzettel' : 'Weiter ▶';
     renderAnswer();
     if (S.demo) { S.step = 0; $('#stepper').hidden = false; renderStep(); }
-    else { renderCode(); renderGrid(); }
+    else { renderCode(); renderGrid(); renderDiagram(); }
   }
 
   function renderCode() {
@@ -147,6 +150,77 @@
     const active = S.step >= 0 ? S.full.trace[S.step].line : -1;
     renderCodeInto($('#codeLines'), ex.code[S.lang], active);
     document.querySelectorAll('#codeTabs button').forEach((b) => b.classList.toggle('on', b.dataset.lang === S.lang));
+  }
+
+  // ---------- UML-Aktivitätsdiagramm ----------
+  function slotIds() {
+    const d = S.ex.diagram;
+    return [...d.nodes.filter((n) => n.slot).map((n) => n.slot), ...d.edges.filter((e) => e.slot).map((e) => e.slot)];
+  }
+  function slotText(id) {
+    if (S.full && S.full.solution) return S.full.solution[id];
+    return S.slots[id] !== undefined ? S.ex.tiles[S.slots[id]] : '?';
+  }
+  function slotState(id) {
+    if (!S.full || !S.full.solution) return S.sel === id ? 'sel' : (S.slots[id] !== undefined ? 'filled' : 'empty');
+    return S.ex.tiles[S.slots[id]] === S.full.solution[id] ? 'ok' : 'bad';
+  }
+  function renderDiagram() {
+    const d = S.ex.diagram, box = $('#diagram');
+    box.hidden = !d;
+    if (!d) return;
+    const st = S.step >= 0 ? S.full.trace[S.step] : null;
+    const tw = (t) => Math.max(40, String(t).length * 8 + 16);
+    let h = `<svg viewBox="0 0 ${d.w} ${d.h}" role="img" aria-label="Aktivitätsdiagramm">` +
+      '<defs><marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">' +
+      '<path d="M0,0 L10,5 L0,10 z" class="arrhead"/></marker></defs>';
+    for (const e of d.edges) {
+      h += `<polyline class="edge" points="${e.pts.map((p) => p.join(',')).join(' ')}" marker-end="url(#arr)"/>`;
+    }
+    for (const e of d.edges) {
+      if (!e.label && !e.slot) continue;
+      const txt = e.slot ? slotText(e.slot) : e.label, w = tw(txt);
+      const x = e.anchor === 'middle' ? e.lx - w / 2 : e.lx;
+      if (e.slot) {
+        h += `<g class="slot ${slotState(e.slot)}" data-slot="${esc(e.slot)}"><rect x="${x}" y="${e.ly - 15}" width="${w}" height="26" rx="4"/>` +
+          `<text x="${x + w / 2}" y="${e.ly + 3}" text-anchor="middle">${esc(txt)}</text></g>`;
+      } else {
+        h += `<rect class="lblbg" x="${x}" y="${e.ly - 12}" width="${w}" height="20" rx="3"/>` +
+          `<text class="guard" x="${x + w / 2}" y="${e.ly + 3}" text-anchor="middle">${esc(txt)}</text>`;
+      }
+    }
+    for (const n of d.nodes) {
+      const on = st && st.node === n.id ? ' on' : '';
+      if (n.kind === 'start') h += `<circle class="startn${on}" cx="${n.x}" cy="${n.y}" r="11"/>`;
+      else if (n.kind === 'end') h += `<circle class="endo" cx="${n.x}" cy="${n.y}" r="13"/><circle class="startn" cx="${n.x}" cy="${n.y}" r="7"/>`;
+      else if (n.kind === 'decision' || n.kind === 'merge') {
+        h += `<path class="dia${on}" d="M${n.x},${n.y - 18} L${n.x + 18},${n.y} L${n.x},${n.y + 18} L${n.x - 18},${n.y} Z"/>`;
+      } else {
+        const txt = n.slot ? slotText(n.slot) : n.label;
+        const cls = n.slot ? `slot ${slotState(n.slot)}` : 'act';
+        h += `<g class="${cls}${on}"${n.slot ? ` data-slot="${esc(n.slot)}"` : ''}>` +
+          `<rect x="${n.x - n.w / 2}" y="${n.y - 18}" width="${n.w}" height="36" rx="12"/>` +
+          `<text x="${n.x}" y="${n.y + 5}" text-anchor="middle">${esc(txt)}</text></g>`;
+      }
+    }
+    box.innerHTML = h + '</svg>';
+  }
+  function renderTiles() {
+    const used = new Set(Object.values(S.slots));
+    $('#tiles').innerHTML = S.ex.tiles.map((t, k) =>
+      `<button class="tile${used.has(k) ? ' used' : ''}" data-k="${k}"><code>${esc(t)}</code></button>`).join('');
+    const cb = $('#checkBtn');
+    if (cb) cb.disabled = slotIds().some((id) => S.slots[id] === undefined);
+  }
+  function placeTile(k) {
+    if (S.full) return;
+    const ids = slotIds();
+    if (!S.sel) S.sel = ids.find((id) => S.slots[id] === undefined) || null;
+    if (!S.sel) return;
+    for (const id of ids) if (S.slots[id] === k) delete S.slots[id];
+    S.slots[S.sel] = k;
+    S.sel = ids.find((id) => S.slots[id] === undefined) || null;
+    renderDiagram(); renderTiles();
   }
 
   function renderGrid() {
@@ -197,7 +271,11 @@
   function renderAnswer() {
     const ex = S.ex, t = ex.answer_type, box = $('#answerBox');
     if (S.demo) { box.innerHTML = ''; return; }
-    if (t === 'choice') {
+    if (t === 'slots') {
+      box.innerHTML = '<p class="hint">Bausteine (jeder passt höchstens einmal):</p><div class="tiles" id="tiles"></div>' +
+        '<button class="go" id="checkBtn" disabled>Prüfen</button>';
+      renderTiles();
+    } else if (t === 'choice') {
       box.innerHTML = `<div class="choices">${ex.choices.map((c, k) => `<button class="choice" data-k="${k}"><code>${esc(c)}</code></button>`).join('')}</div>`;
     } else if (t === 'number') {
       box.innerHTML = '<form class="numform" id="numForm"><label for="numIn">Deine Antwort</label>' +
@@ -225,6 +303,7 @@
     fb.className = 'feedback ' + (res.correct ? 'ok' : 'bad');
     let extra = '';
     if (!res.correct && res.answer_type === 'number') extra = ` Richtig wäre: ${res.solution}.`;
+    if (!res.correct && res.answer_type === 'slots') extra = ' Grün = richtig gesetzt, orange = falsch (dort steht jetzt die richtige Beschriftung).';
     fb.innerHTML = `<b>${res.correct ? 'TREFFER! +' + res.points + ' XP' : 'KNAPP DANEBEN'}</b>` +
       `<p>${esc(res.explanation + extra)}</p>` +
       (res.correct ? '' : '<p>Schau im Code-Röntgen Schritt für Schritt zu, was der Code macht.</p>');
@@ -244,7 +323,11 @@
       S.step = 0;
       renderStep();
       if (!res.correct) play();
-    } else renderGrid();
+    } else { renderGrid(); renderDiagram(); }
+    if (res.answer_type === 'slots') {
+      document.querySelectorAll('#tiles .tile').forEach((b) => { b.disabled = true; });
+      renderDiagram();
+    }
     $('#nextBtn').hidden = false;
   }
 
@@ -266,6 +349,7 @@
     $('#varTable').innerHTML = Object.entries(s.vars).map(([k, v]) => `<tr><th>${esc(k)}</th><td>${esc(v)}</td></tr>`).join('');
     renderCode();
     renderGrid();
+    renderDiagram();
   }
   function go(n) {
     if (!S.full || !S.full.trace) return;
@@ -390,9 +474,12 @@
   $('#answerBox').addEventListener('click', (e) => {
     const ch = e.target.closest('.choice');
     if (ch) { submit(+ch.dataset.k); return; }
+    const tile = e.target.closest('.tile');
+    if (tile) { placeTile(+tile.dataset.k); return; }
     if (e.target.closest('#checkBtn')) {
       const t = S.ex.answer_type;
-      if (t === 'cells') submit(S.picked);
+      if (t === 'slots') submit(S.slots);
+      else if (t === 'cells') submit(S.picked);
       else if (S.picked.length) submit(t === 'row' ? S.picked[0][0] : S.picked[0]);
     }
   });
@@ -403,6 +490,14 @@
   });
   $('#codeTabs').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) { S.lang = b.dataset.lang; P.lang = S.lang; renderCode(); } });
   $('#nextBtn').addEventListener('click', next);
+  $('#diagram').addEventListener('click', (e) => {
+    const g = e.target.closest('[data-slot]');
+    if (!g || S.full) return;
+    const id = g.dataset.slot;
+    if (S.sel === id && S.slots[id] !== undefined) delete S.slots[id];  // zweimal tippen = leeren
+    S.sel = id;
+    renderDiagram(); renderTiles();
+  });
 
   $('#stFirst').addEventListener('click', () => { stopPlay(); go(0); });
   $('#stPrev').addEventListener('click', () => { stopPlay(); go(S.step - 1); });

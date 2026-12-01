@@ -17,6 +17,7 @@
   --arcade: "Press Start 2P", ui-monospace, monospace;
 }
 * { box-sizing: border-box; min-width: 0; }
+[hidden] { display: none !important; }
 html { color-scheme: dark; }
 body {
   margin: 0; color: var(--ink); font: 16px/1.55 Rubik, system-ui, sans-serif;
@@ -171,6 +172,30 @@ h3 { font-size: 18px; margin: 16px 0 10px; }
 .stepctl button, .stepctl select { min-height: 44px; min-width: 44px; background: var(--panel); border: 3px solid var(--edge); }
 .stepctl .play { flex: 1; background: var(--hl); color: #2b2100; font-weight: 700; }
 
+.diagram { overflow-x: auto; margin-top: 14px; background: #f7f5fc; border: 3px solid var(--edge); box-shadow: var(--pix); padding: 6px; }
+.diagram svg { display: block; width: 100%; min-width: 480px; height: auto; font-family: var(--mono); font-size: 14px; }
+.diagram .edge { fill: none; stroke: #4a4466; stroke-width: 2; }
+.diagram .arrhead { fill: #4a4466; }
+.diagram .startn { fill: #1d1a2e; }
+.diagram .endo { fill: none; stroke: #1d1a2e; stroke-width: 2.5; }
+.diagram .dia { fill: #fff; stroke: #1d1a2e; stroke-width: 2; }
+.diagram .act rect { fill: #fff; stroke: #1d1a2e; stroke-width: 2; }
+.diagram text { fill: #1d1a2e; }
+.diagram .guard { fill: #3d3470; }
+.diagram .lblbg { fill: #f7f5fc; }
+.diagram .on rect, .diagram path.on, .diagram circle.on { fill: #f0c75e; stroke: #8a6a10; stroke-width: 3; }
+.diagram .slot { cursor: pointer; }
+.diagram .slot rect { fill: #fff; stroke: #6b62a0; stroke-width: 2; stroke-dasharray: 5 4; }
+.diagram .slot.empty text { fill: #8a83b0; font-weight: 700; }
+.diagram .slot.sel rect { fill: #e3f3fb; stroke: #2a8fbd; stroke-width: 3; stroke-dasharray: none; }
+.diagram .slot.filled rect { fill: #eef0ff; stroke: #3d3470; stroke-dasharray: none; }
+.diagram .slot.ok rect { fill: #d6f3e7; stroke: #2e9a70; stroke-dasharray: none; }
+.diagram .slot.bad rect { fill: #fbe2d4; stroke: #c4612e; stroke-dasharray: none; }
+.tiles { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
+.tile { min-height: 44px; padding: 6px 12px; background: var(--panel); border: 3px solid var(--edge); box-shadow: 3px 3px 0 var(--edge); }
+.tile.used { opacity: .4; }
+.tile:disabled { cursor: default; }
+
 /* ---------- Plan ---------- */
 .taskcard { background: #fffbe8; color: #1b1240; border: 3px solid var(--edge); box-shadow: var(--pix); padding: 14px 18px; margin-bottom: 16px; }
 .taskcard small { color: #6b5f99; }
@@ -225,7 +250,6 @@ h3 { font-size: 18px; margin: 16px 0 10px; }
 /* ---------- Handy ---------- */
 @media (max-width: 860px) {
   .exbody, .hero { grid-template-columns: minmax(0, 1fr); }
-  .exbody .right { order: -1; }
   .menu { grid-template-columns: minmax(0, 1fr); }
   .cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .stepnote { min-height: 0; }
