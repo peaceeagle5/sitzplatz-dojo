@@ -442,46 +442,76 @@ def t_trace_cells(rng, level):
 # ---------------------------------------------------------------------------
 
 def t_neighbors(rng, level):
+    """Nachbar-Suche mit wechselnden Varianten, damit man den CODE lesen muss
+    und nicht einfach das erste freie Paar im Gitter antippen kann:
+      - Richtung:   rechts daneben (j + 1) oder dahinter (i + 1)
+      - Gesucht:    frei+frei, belegt+belegt oder frei+belegt
+      - Reihenfolge: von vorne (i = 0 …) oder von hinten (i = letzte …)
+    """
     rows, cols = grid_size(level, (8, 10))
-    for _ in range(50):
-        g = make_grid(rng, rows, cols, 0.6)
-        pairs = [(i, j) for i in range(rows) for j in range(cols - 1) if not g[i][j] and not g[i][j + 1]]
-        if pairs and pairs[0] != (0, 0):
+    for _ in range(80):
+        direction = rng.choice(["right", "below"])
+        want = rng.choice([(False, False), (True, True), (False, True)])
+        backwards = rng.random() < 0.4
+        g = make_grid(rng, rows, cols, 0.55)
+        di, dj = (0, 1) if direction == "right" else (1, 0)
+        last_i, last_j = rows - 1 - di, cols - 1 - dj
+        i_order = list(range(last_i, -1, -1)) if backwards else list(range(last_i + 1))
+        order = [(i, j) for i in i_order for j in range(last_j + 1)]
+        hit = lambda i, j: g[i][j] == want[0] and g[i + di][j + dj] == want[1]
+        sol = next(((i, j) for (i, j) in order if hit(i, j)), None)
+        naive = next(((i, j) for i in range(rows) for j in range(cols - 1)
+                      if not g[i][j] and not g[i][j + 1]), None)
+        if sol and sol != naive and sol != order[0]:
             break
-    fi, fj = pairs[0]
-    java = ["for (int i = 0; i < seats.length; i++) {",
-            "    for (int j = 0; j < seats[i].length - 1; j++) {  // -1, sonst knallt j + 1!",
-            "        if (!seats[i][j] && !seats[i][j + 1]) {",
-            "            return new int[]{i, j};",
+    fi, fj = sol
+
+    nb = "seats[i][j + 1]" if direction == "right" else "seats[i + 1][j]"
+    pnb = "plaetze[i][j+1]" if direction == "right" else "plaetze[i+1][j]"
+    cond = " && ".join(("" if w else "!") + x for w, x in zip(want, ["seats[i][j]", nb]))
+    pcond = " UND ".join(f"{x} {'belegt' if w else 'frei'}" for w, x in zip(want, ["plaetze[i][j]", pnb]))
+    if direction == "right":
+        i_lim_j, i_lim_p = "seats.length", "zeilen"
+        j_line = "    for (int j = 0; j < seats[i].length - 1; j++) {  // -1 wegen j + 1"
+        pj_line = "  FÜR j VON 0 BIS spalten-2   // wegen j+1"
+    else:
+        i_lim_j, i_lim_p = "seats.length - 1", "zeilen - 1"
+        j_line = "    for (int j = 0; j < seats[i].length; j++) {"
+        pj_line = "  FÜR j VON 0 BIS spalten-1"
+    if backwards:
+        top = "seats.length - 2" if direction == "below" else "seats.length - 1"
+        i_line = f"for (int i = {top}; i >= 0; i--) {{  // von HINTEN!"
+        pi_line = f"FÜR i VON {'zeilen-2' if direction == 'below' else 'zeilen-1'} RÜCKWÄRTS BIS 0"
+    else:
+        i_line = f"for (int i = 0; i < {i_lim_j}; i++) {{"
+        pi_line = f"FÜR i VON 0 BIS {i_lim_p}-1"
+    java = [i_line, j_line, f"        if ({cond}) {{", "            return new int[]{i, j};",
             "        }", "    }", "}", "return null;"]
-    pseudo = ["FÜR i VON 0 BIS zeilen-1",
-              "  FÜR j VON 0 BIS spalten-2   // vorletzter Platz!",
-              "    WENN plaetze[i][j] frei UND plaetze[i][j+1] frei DANN",
-              "      GIB (i, j) ZURÜCK",
+    pseudo = [pi_line, pj_line, f"    WENN {pcond} DANN", "      GIB (i, j) ZURÜCK",
               "    ENDE WENN", "  ENDE FÜR", "ENDE FÜR", "GIB 'nichts' ZURÜCK"]
-    trace = [step(1, f"j läuft nur bis {cols - 2}, weil wir immer auch j + 1 anschauen.",
-                  vars={"letztes j": cols - 2})]
-    count = 0
-    for i in range(rows):
-        for j in range(cols - 1):
-            count += 1
-            v = {"i": i, "j": j, "seats[i][j]": jb(g[i][j]), "seats[i][j+1]": jb(g[i][j + 1]),
-                 "Prüfungen": count}
-            if (i, j) == (fi, fj):
-                trace.append(step(2, "Beide frei!", cell=[i, j], cell2=[i, j + 1], vars=v))
-                trace.append(step(3, f"return [{i}, {j}] → fertig.", cell=[i, j], cell2=[i, j + 1],
-                                  mark=True, vars=v))
-                break
-            trace.append(step(2, "Mindestens einer belegt → weiter.", cell=[i, j], cell2=[i, j + 1], vars=v))
-        else:
-            continue
-        break
+
+    trace = [step(0, "Startpunkt: i beginnt bei " + str(order[0][0]) +
+                  (" und läuft RÜCKWÄRTS." if backwards else " und läuft vorwärts."), row=order[0][0],
+                  vars={"i": order[0][0]})]
+    nb_name = "seats[i][j+1]" if direction == "right" else "seats[i+1][j]"
+    for count, (i, j) in enumerate(order, 1):
+        v = {"i": i, "j": j, "seats[i][j]": jb(g[i][j]), nb_name: jb(g[i + di][j + dj]), "Prüfungen": count}
+        if (i, j) == (fi, fj):
+            trace.append(step(2, "Beide passen zur Bedingung!", cell=[i, j], cell2=[i + di, j + dj], vars=v))
+            trace.append(step(3, f"return [{i}, {j}] → fertig.", cell=[i, j], cell2=[i + di, j + dj],
+                              mark=True, vars=v))
+            break
+        trace.append(step(2, "Passt nicht → weiter.", cell=[i, j], cell2=[i + di, j + dj], vars=v))
+
+    where = "rechts daneben" if direction == "right" else "direkt dahinter (nächste Zeile)"
+    what = {(False, False): "beide frei", (True, True): "beide belegt", (False, True): "erster frei, zweiter belegt"}[want]
     return {
-        "mode": "grid", "answer_type": "cell", "title": "Platz für zwei",
-        "prompt": "Welchen Platz gibt der Code zurück? Tippe den LINKEN Platz des Paares an.",
+        "mode": "grid", "answer_type": "cell", "title": "Nachbarn",
+        "prompt": "Lies den Code genau: Welchen Platz [i][j] gibt return zurück? Tippe ihn an.",
         "grid": g, "code": {"java": java, "pseudo": pseudo}, "solution": [fi, fj],
-        "explanation": f"Das erste freie Paar ist [{fi}][{fj}] + [{fi}][{fj + 1}]. Wichtig: j < länge - 1, "
-                       f"sonst greift seats[i][j + 1] am Reihenende ins Leere (ArrayIndexOutOfBoundsException).",
+        "explanation": f"Der Code vergleicht jeden Platz mit dem Nachbarn {where}, sucht „{what}“ und läuft "
+                       f"{'von hinten nach vorne' if backwards else 'von vorne nach hinten'}. Der erste Treffer ist "
+                       f"[{fi}][{fj}]. Merke: Die Grenze ist länge - 1, weil der Code immer einen Platz weiter schaut.",
         "trace": trace,
     }
 
