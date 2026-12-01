@@ -35,7 +35,12 @@ siehe **[docs/DIAGRAMME.md](docs/DIAGRAMME.md)**.
 
 ## Schnellstart
 
-### Einmalig einrichten (macOS)
+Voraussetzungen: **Python 3.10 oder neuer** und **Git**.
+Danach im Browser öffnen: <http://127.0.0.1:5000>
+
+### macOS
+
+**Einmalig einrichten** (im Terminal):
 
 ```bash
 git clone https://github.com/peaceeagle5/sitzplatz-dojo.git
@@ -45,7 +50,7 @@ source .venv/bin/activate
 pip install -r requirements.txt
 ```
 
-### Starten
+**Starten:**
 
 ```bash
 cd sitzplatz-dojo
@@ -53,24 +58,92 @@ source .venv/bin/activate
 python app.py
 ```
 
-Dann im Browser öffnen: <http://127.0.0.1:5000>
+Python fehlt? `xcode-select --install` oder von <https://www.python.org/downloads/>.
+
+### Windows
+
+**Einmalig einrichten** (in **PowerShell** oder im Terminal von VS Code):
+
+```powershell
+git clone https://github.com/peaceeagle5/sitzplatz-dojo.git
+cd sitzplatz-dojo
+py -m venv .venv
+.venv\Scripts\Activate.ps1
+pip install -r requirements.txt
+```
+
+**Starten:**
+
+```powershell
+cd sitzplatz-dojo
+.venv\Scripts\Activate.ps1
+python app.py
+```
+
+Hinweise für Windows:
+- Python von <https://www.python.org/downloads/> installieren und beim Setup
+  **„Add python.exe to PATH“** anhaken. Git gibt es unter <https://git-scm.com/download/win>.
+- Fehlermeldung „Ausführen von Skripts ist deaktiviert“ beim Aktivieren? Einmalig ausführen:
+  `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned` und mit `J` bestätigen.
+- In der klassischen Eingabeaufforderung (cmd) heißt der Aktivieren-Befehl `.venv\Scripts\activate.bat`.
+- Funktioniert `py` nicht, nimm `python`.
+
+### Linux (Ubuntu / Debian)
+
+**Einmalig einrichten** (im Terminal):
+
+```bash
+sudo apt update && sudo apt install -y python3 python3-venv python3-pip git
+git clone https://github.com/peaceeagle5/sitzplatz-dojo.git
+cd sitzplatz-dojo
+python3 -m venv .venv
+source .venv/bin/activate
+pip install -r requirements.txt
+```
+
+**Starten:**
+
+```bash
+cd sitzplatz-dojo
+source .venv/bin/activate
+python app.py
+```
+
+Andere Distributionen: Fedora `sudo dnf install python3 git`, Arch `sudo pacman -S python git`
+(dort ist `venv` schon enthalten).
+
+### Für alle Systeme
 
 - **VS Code muss nicht laufen.** VS Code ist nur der Editor zum Ändern des Codes.
 - **Das Terminal-Fenster muss offen bleiben**, solange du übst – dort läuft der Flask-Server.
-- Beenden mit `Ctrl + C` im Terminal.
+- Beenden mit `Ctrl + C` im Terminal (auch auf dem Mac `Ctrl`, nicht `Cmd`).
+- Der Repo ist **privat**: Beim ersten `git clone` fragt Git nach der Anmeldung bei GitHub.
+  Am einfachsten über VS Code („Clone Repository“) oder mit der GitHub CLI: `gh auth login`.
 
-### Starten aus VS Code
+### Starten aus VS Code (alle Systeme)
 
-Ordner in VS Code öffnen → unten rechts den Python-Interpreter aus `.venv` wählen → `F5`.
+Ordner in VS Code öffnen → `Ctrl + Shift + P` (Mac: `Cmd + Shift + P`) → „Python: Select Interpreter“ →
+den Interpreter aus `.venv` wählen → `F5`.
 Die Startkonfiguration „Sitzplatz-Dojo starten“ liegt in `.vscode/launch.json`.
 
-### Änderungen sichern
+### Änderungen sichern (alle Systeme)
 
 ```bash
 git add -A
 git commit -m "Was ich geändert habe"
 git push
 ```
+
+### Befehle im Vergleich
+
+| Schritt | macOS / Linux | Windows (PowerShell) |
+|---|---|---|
+| Umgebung anlegen | `python3 -m venv .venv` | `py -m venv .venv` |
+| Umgebung aktivieren | `source .venv/bin/activate` | `.venv\Scripts\Activate.ps1` |
+| Umgebung verlassen | `deactivate` | `deactivate` |
+| App starten | `python app.py` | `python app.py` |
+| Fortschritt löschen | `rm dojo.db` | `del dojo.db` |
+| Neu laden im Browser | `Cmd + Shift + R` (Mac), `Ctrl + Shift + R` (Linux) | `Ctrl + F5` |
 
 ---
 
@@ -372,6 +445,8 @@ Koordinaten gelten für eine Zeichenfläche von 560 px Breite. Lücken heißen w
 
 Ein schneller Selbsttest, ob alle Übungen erzeugt werden und ihre eigene Lösung als richtig erkennen:
 
+macOS / Linux / Windows-PowerShell (mit aktivierter Umgebung):
+
 ```bash
 python -c "
 import exercises as e
@@ -394,9 +469,12 @@ print('alles ok')
 | Problem | Lösung |
 |---|---|
 | „Server nicht erreichbar“ | Läuft `python app.py` im Terminal? Fenster offen lassen. |
-| `ModuleNotFoundError: flask` | Virtuelle Umgebung aktivieren: `source .venv/bin/activate` |
-| `Address already in use` | Läuft der Server schon in einem anderen Fenster? Dort `Ctrl + C`, oder Mac-AirPlay-Empfänger belegt Port 5000 → `flask run --port 5001` |
-| Änderungen am Code wirken nicht | Server neu starten; im Browser `Cmd + Shift + R` |
+| `ModuleNotFoundError: flask` | Virtuelle Umgebung aktivieren (siehe [Befehle im Vergleich](#befehle-im-vergleich)), dann `pip install -r requirements.txt` |
+| `Address already in use` / Port belegt | Läuft der Server schon in einem anderen Fenster? Dort `Ctrl + C`. Auf dem Mac belegt oft der AirPlay-Empfänger Port 5000 → `flask run --port 5001` und <http://127.0.0.1:5001> öffnen |
+| Windows: „Ausführen von Skripts ist deaktiviert“ | `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned` |
+| Windows: `python` öffnet den Microsoft Store | Python von python.org installieren (mit „Add to PATH“) oder `py` statt `python` benutzen |
+| Linux: `ensurepip is not available` | `sudo apt install python3-venv` und die Umgebung neu anlegen |
+| Änderungen am Code wirken nicht | Server neu starten; im Browser hart neu laden (siehe Tabelle oben) |
 | Alte Wiederholung sieht anders aus | Nach Änderungen an einer Übung erzeugt derselbe Seed eine neue Variante – das ist normal. |
 | Fortschritt löschen | Server stoppen, `dojo.db` löschen, neu starten |
 
@@ -404,6 +482,7 @@ print('alles ok')
 
 ## Änderungsverlauf
 
+- **Anleitung für Windows und Linux** – Einrichten, Starten, Befehlsvergleich, typische Fehler
 - **UML-Diagramme in der Doku** – 6 Aktivitätsdiagramme der Algorithmen, dazu Komponenten-, Sequenz-,
   Zustands-, ER- und Klassendiagramm der App (alles als Mermaid-Code)
 - **Früh stoppen mit Varianten** – frei/belegt, `j--`, `i--`, Spalte für Spalte; nicht mehr durch Hinschauen lösbar
