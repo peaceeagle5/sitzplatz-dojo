@@ -149,71 +149,107 @@ def t_idx_name(rng, level):
 # 2) FRÜH STOPPEN – den ersten freien Platz finden
 # ---------------------------------------------------------------------------
 
-def _first_free(rng, level):
+def _first_free_once(rng, level):
+    """Erster Treffer mit früh stoppen – mit Varianten, damit man den CODE lesen muss:
+      - gesucht:      erster freier ODER erster belegter Platz
+      - Laufrichtung: i vorwärts/rückwärts, j vorwärts/rückwärts, oder Spalte für Spalte
+    Die Kombination "erster freier, normal von vorne links" kommt bewusst nicht vor,
+    weil man die nur durch Hinschauen lösen könnte.
+    """
     rows, cols = grid_size(level, (10, 12))
-    col_major = level >= 3 and rng.random() < 0.4
-    if col_major:
+    combos = [(t, o) for t in (False, True) for o in ("fwd", "jback")]
+    if level >= 2:
+        combos += [(t, "iback") for t in (False, True)]
+    if level >= 3:
+        combos += [(t, "colmajor") for t in (False, True)]
+    combos = [c for c in combos if c != (False, "fwd")]
+    target, orient = rng.choice(combos)
+
+    if orient == "colmajor":
         order = [(i, j) for j in range(cols) for i in range(rows)]
     else:
-        order = [(i, j) for i in range(rows) for j in range(cols)]
-    k = rng.randrange(len(order) // 5, len(order) * 3 // 5)
+        i_seq = range(rows - 1, -1, -1) if orient == "iback" else range(rows)
+        j_seq = list(range(cols - 1, -1, -1)) if orient == "jback" else list(range(cols))
+        order = [(i, j) for i in i_seq for j in j_seq]
+    k = rng.randrange(max(2, len(order) // 6), len(order) * 3 // 5)
     g = make_grid(rng, rows, cols, 0.5)
     for idx in range(k):
         i, j = order[idx]
-        g[i][j] = True
+        g[i][j] = not target
     fi, fj = order[k]
-    g[fi][fj] = False
+    g[fi][fj] = target
 
-    outer_j = ["    for (int j = 0; j < seats[0].length; j++) {", "        for (int i = 0; i < seats.length; i++) {"]
-    outer_i = ["    for (int i = 0; i < seats.length; i++) {", "        for (int j = 0; j < seats[i].length; j++) {"]
-    p_outer_j = ["  FÜR j VON 0 BIS spalten-1", "    FÜR i VON 0 BIS zeilen-1"]
-    p_outer_i = ["  FÜR i VON 0 BIS zeilen-1", "    FÜR j VON 0 BIS spalten-1"]
-    java = (["int[] findeErstenFreien(boolean[][] seats) {"]
-            + (outer_j if col_major else outer_i)
-            + ["            if (!seats[i][j]) {",
+    word = "Belegten" if target else "Freien"
+    cond, pcond = ("seats[i][j]", "plaetze[i][j] IST belegt") if target else ("!seats[i][j]", "plaetze[i][j] IST frei")
+    loops = {
+        "fwd": (["    for (int i = 0; i < seats.length; i++) {",
+                 "        for (int j = 0; j < seats[i].length; j++) {"],
+                ["  FÜR i VON 0 BIS zeilen-1", "    FÜR j VON 0 BIS spalten-1"]),
+        "jback": (["    for (int i = 0; i < seats.length; i++) {",
+                   "        for (int j = seats[i].length - 1; j >= 0; j--) {  // von RECHTS"],
+                  ["  FÜR i VON 0 BIS zeilen-1", "    FÜR j VON spalten-1 RÜCKWÄRTS BIS 0"]),
+        "iback": (["    for (int i = seats.length - 1; i >= 0; i--) {  // von HINTEN",
+                   "        for (int j = 0; j < seats[i].length; j++) {"],
+                  ["  FÜR i VON zeilen-1 RÜCKWÄRTS BIS 0", "    FÜR j VON 0 BIS spalten-1"]),
+        "colmajor": (["    for (int j = 0; j < seats[0].length; j++) {  // Spalten außen!",
+                      "        for (int i = 0; i < seats.length; i++) {"],
+                     ["  FÜR j VON 0 BIS spalten-1   // Spalten außen!", "    FÜR i VON 0 BIS zeilen-1"]),
+    }
+    jl, pl = loops[orient]
+    java = ([f"int[] findeErsten{word}(boolean[][] seats) {{"] + jl
+            + [f"            if ({cond}) {{",
                "                return new int[]{i, j};  // sofort raus!",
-               "            }",
-               "        }",
-               "    }",
-               "    return null;  // nichts frei",
-               "}"])
-    pseudo = (["FUNKTION findeErstenFreien(plaetze)"]
-              + (p_outer_j if col_major else p_outer_i)
-              + ["      WENN plaetze[i][j] IST frei DANN",
+               "            }", "        }", "    }",
+               "    return null;  // nichts gefunden", "}"])
+    pseudo = ([f"FUNKTION findeErsten{word}(plaetze)"] + pl
+              + [f"      WENN {pcond} DANN",
                  "        GIB (i, j) ZURÜCK   // sofort raus!",
-                 "      ENDE WENN",
-                 "    ENDE FÜR",
-                 "  ENDE FÜR",
-                 "  GIB 'nichts frei' ZURÜCK",
-                 "ENDE FUNKTION"])
-    trace = []
+                 "      ENDE WENN", "    ENDE FÜR", "  ENDE FÜR",
+                 "  GIB 'nichts gefunden' ZURÜCK", "ENDE FUNKTION"])
+    trace = [step(1, f"Start bei [{order[0][0]}][{order[0][1]}] – so wie die Schleifen es vorgeben.",
+                  cell=list(order[0]), vars={"i": order[0][0], "j": order[0][1]})]
     for idx in range(k + 1):
         i, j = order[idx]
-        v = {"i": i, "j": j, "seats[i][j]": jb(g[i][j]), "Prüfungen": idx + 1}
+        v = {"i": i, "j": j, "seats[i][j]": jb(g[i][j]), "Bedingung": "true" if idx == k else "false",
+             "Prüfungen": idx + 1}
         if idx < k:
-            trace.append(step(3, "Belegt → Bedingung !seats[i][j] ist false → weiter.", cell=[i, j], vars=v))
+            trace.append(step(3, f"Bedingung {cond} ist false → weiter.", cell=[i, j], vars=v))
         else:
-            trace.append(step(3, "Frei! Die Bedingung !seats[i][j] ist true.", cell=[i, j], vars=v))
+            trace.append(step(3, f"Treffer! {cond} ist true.", cell=[i, j], vars=v))
             trace.append(step(4, f"return beendet BEIDE Schleifen sofort. Nur {k + 1} von {len(order)} "
                                  f"Plätzen geprüft.", cell=[i, j], mark=True, vars=v))
-    return {"rows": rows, "cols": cols, "col_major": col_major, "grid": g, "found": [fi, fj],
-            "checks": k + 1, "total": len(order), "java": java, "pseudo": pseudo, "trace": trace}
+    ways = {"fwd": "Reihe für Reihe von vorne, jeweils von links nach rechts",
+            "jback": "Reihe für Reihe von vorne, aber jeweils von RECHTS nach links",
+            "iback": "von der LETZTEN Reihe nach vorne, jeweils von links nach rechts",
+            "colmajor": "Spalte für Spalte, jeweils von oben nach unten"}
+    return {"orient": orient, "way": ways[orient], "what": "belegten" if target else "freien",
+            "grid": g, "found": [fi, fj], "checks": k + 1, "total": len(order),
+            "java": java, "pseudo": pseudo, "trace": trace}
+
+
+def _first_free(rng, level):
+    """Neu würfeln, bis die Lösung NICHT einfach der erste freie Platz oben links ist."""
+    for _ in range(40):
+        d = _first_free_once(rng, level)
+        g = d["grid"]
+        naive = next(([i, j] for i in range(len(g)) for j in range(len(g[0])) if not g[i][j]), None)
+        if d["found"] != naive:
+            return d
+    return d
 
 
 def _first_free_expl(d):
-    way = ("Spalte für Spalte, jeweils von oben nach unten" if d["col_major"]
-           else "Reihe für Reihe, jeweils von links nach rechts")
-    return (f"Die Schleife läuft {way} und stoppt beim ersten freien Platz "
+    return (f"Die Schleife läuft {d['way']} und sucht den ersten {d['what']} Platz: "
             f"[{d['found'][0]}][{d['found'][1]}] – nach {d['checks']} statt {d['total']} Prüfungen. "
-            f"Das ist der kürzeste Weg: Sobald du hast, was du suchst → return (oder break).")
+            f"Lies immer zuerst: Wo startet i, wo startet j, in welche Richtung zählen sie, "
+            f"und was prüft das if?")
 
 
 def t_first_free(rng, level):
     d = _first_free(rng, level)
-    warn = " Achtung: Die äußere Schleife läuft hier über die Spalten (j)!" if d["col_major"] else ""
     return {
         "mode": "grid", "answer_type": "cell", "title": "Wo stoppt die Schleife?",
-        "prompt": "Welchen Platz gibt die Methode zurück? Tippe ihn an." + warn,
+        "prompt": "Lies die Schleifen und das if genau: Welchen Platz gibt die Methode zurück? Tippe ihn an.",
         "grid": d["grid"], "code": {"java": d["java"], "pseudo": d["pseudo"]},
         "solution": d["found"], "explanation": _first_free_expl(d), "trace": d["trace"],
     }
@@ -223,7 +259,7 @@ def t_steps_count(rng, level):
     d = _first_free(rng, level)
     return {
         "mode": "grid", "answer_type": "number", "title": "Wie viele Schritte?",
-        "prompt": "Wie oft wird die if-Prüfung (Zeile 4) ausgeführt, bis die Methode zurückkehrt?",
+        "prompt": "Wie oft wird die if-Prüfung (Zeile 4) ausgeführt, bis die Methode zurückkehrt? Achte auf Start und Richtung der Schleifen.",
         "grid": d["grid"], "code": {"java": d["java"], "pseudo": d["pseudo"]},
         "solution": d["checks"], "explanation": _first_free_expl(d), "trace": d["trace"],
     }
