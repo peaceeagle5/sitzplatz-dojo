@@ -19,7 +19,8 @@ gerade geprüft wird.
 ## Trainingsmodi
 
 - **Tagestraining** – 10 gemischte Aufgaben, fällige Wiederholungen zuerst
-- **Gezielt üben** – nur ein Thema: Indizes, Früh stoppen, Code lesen, Zählen, Nachbarn
+- **Gezielt üben** – nur ein Thema: Indizes, Früh stoppen, Code lesen, Zählen, Nachbarn, UML
+- **UML** – Java-Code lesen und das Aktivitätsdiagramm vervollständigen (Schleife, Verzweigung, if/else)
 - **Text → Plan → Code** – einen Aufgabentext mit 4 Fragen in einen Plan zerlegen:
   1. Worüber laufe ich? 2. Was prüfe ich? 3. Was merke/zähle ich? 4. Wann darf ich aufhören?
 - **Muster-Spickzettel** – die 6 Grundmuster mit Signalwörtern und Animation
@@ -50,6 +51,7 @@ Vorher einmal unten rechts den Python-Interpreter aus `.venv` auswählen.
 app.py             Flask-Server und API-Routen
 exercises.py       Übungsgenerator inkl. Trace (das „Code-Röntgen“)
 plans.py           Aufgaben für Text → Plan → Code
+uml.py             UML-Aktivitätsdiagramme (Layout + Trace)
 db.py              SQLite: Versuche, XP, Streak, Wiederholungen
 templates/         HTML-Seite
 static/app.js      Anzeige im Browser (keine Spiellogik – die steckt in Python)
